@@ -1,0 +1,14 @@
+services:
+  api:
+    networks: [back, proxy]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.commandes.rule=Host(`commandes.senegalnature.com`)"
+      - "traefik.http.routers.commandes.entrypoints=secure"
+      - "traefik.http.routers.commandes.tls.certresolver=letsencrypt"
+      - "traefik.http.services.commandes.loadbalancer.server.port=8000"
+networks:
+  proxy:
+    external: true
+    name: proxy
