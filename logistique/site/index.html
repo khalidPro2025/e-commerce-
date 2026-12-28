@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Logistique | Imane Shop</title>
+<style>
+body{font-family:Inter,system-ui,sans-serif;margin:0;background:#FAFAFA;color:#1F2937}
+header{background:#fff;border-bottom:1px solid #E5E7EB;padding:16px 24px}
+header h1{margin:0;font-size:20px;font-weight:600}
+main{max-width:880px;margin:32px auto;padding:0 24px;display:grid;gap:20px}
+section{background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:20px}
+h2{margin:0 0 12px;font-size:16px;font-weight:600}
+label{display:block;font-size:13px;color:#4B5563;margin-bottom:6px}
+input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #D1D5DB;border-radius:6px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+button{background:#1E3A8A;color:#fff;border:0;border-radius:6px;padding:9px 14px;font-size:14px;cursor:pointer}
+button.alt{background:#fff;color:#1E3A8A;border:1px solid #1E3A8A}
+pre{background:#F3F4F6;border-radius:6px;padding:12px;font-size:12px;overflow:auto;max-height:260px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header><h1>Logistique : commandes et stocks</h1></header>
+<main>
+<section>
+<h2>Connexion à l'API</h2>
+<label for="base">Adresse de l'API</label>
+<input id="base" value="https://api.senegalnature.com">
+<label for="key" style="margin-top:12px">Clé API (conservée uniquement dans ce navigateur)</label>
+<input id="key" type="password" autocomplete="off">
+</section>
+<section>
+<h2>Commandes et Excel</h2>
+<div class="row">
+<button onclick="exportXlsx()">Télécharger commandes.xlsx</button>
+<button class="alt" onclick="task('excel-export')">Générer l'export Excel</button>
+<button class="alt" onclick="task('orders-push')">Envoyer les commandes</button>
+<button class="alt" onclick="task('orders-reconcile')">Réconcilier les commandes</button>
+</div>
+<div class="row" style="margin-top:12px">
+<input type="file" id="file" accept=".xlsx" style="width:auto">
+<button class="alt" onclick="importXlsx()">Importer un fichier Excel</button>
+</div>
+</section>
+<section>
+<h2>Stocks</h2>
+<div class="row">
+<button class="alt" onclick="task('stock-pull')">Récupérer les stocks</button>
+<button class="alt" onclick="task('stock-push')">Pousser les stocks</button>
+</div>
+</section>
+<section>
+<h2>Erreurs à traiter</h2>
+<button class="alt" onclick="dlq()">Afficher la file d'erreurs</button>
+</section>
+<section>
+<h2>Résultat</h2>
+<pre id="out">Prêt.</pre>
+</section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const key = () => { const k = $('key').value.trim(); if (!k) throw new Error('Saisissez la clé API.'); sessionStorage.setItem('k', k); return k; };
+const base = () => $('base').value.replace(/\/$/, '');
+const show = (t) => { $('out').textContent = t; };
+async function call(method, path, body) {
+  const r = await fetch(base() + path, { method, headers: { 'X-API-Key': key() }, body });
+  const text = await r.text();
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' : ' + text);
+  return text;
+}
+async function task(name) { try { show(await call('POST', '/sync/' + name)); } catch (e) { show(e.message); } }
+async function dlq() { try { show(await call('GET', '/admin/dlq?limit=50')); } catch (e) { show(e.message); } }
+async function importXlsx() {
+  try {
+    const f = $('file').files[0]; if (!f) throw new Error('Choisissez un fichier .xlsx.');
+    const fd = new FormData(); fd.append('file', f);
+    show(await call('POST', '/import/excel', fd));
+  } catch (e) { show(e.message); }
+}
+async function exportXlsx() {
+  try {
+    const r = await fetch(base() + '/export/commandes.xlsx', { headers: { 'X-API-Key': key() } });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const url = URL.createObjectURL(await r.blob());
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'commandes.xlsx' }); a.click();
+    show('Fichier commandes.xlsx téléchargé.');
+  } catch (e) { show(e.message); }
+}
+$('key').value = sessionStorage.getItem('k') || '';
+</script>
+</body>
+</html>

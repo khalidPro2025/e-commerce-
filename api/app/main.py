@@ -16,6 +16,8 @@ async def lifespan(app):
     yield
     await app.state.arq.aclose()
 app=FastAPI(title="Order Automation API",lifespan=lifespan)
+from fastapi.middleware.cors import CORSMiddleware
+app.add_middleware(CORSMiddleware,allow_origins=["https://logistique.senegalnature.com"],allow_methods=["GET","POST"],allow_headers=["X-API-Key"],allow_credentials=False)
 @app.get("/health")
 async def health(request:Request):
     await request.app.state.arq.ping()

@@ -1,0 +1,19 @@
+services:
+  logistique-web:
+    image: nginx:1.27-alpine
+    container_name: logistique-web
+    restart: unless-stopped
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+    networks: [proxy]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.logistique.rule=Host(`logistique.senegalnature.com`)"
+      - "traefik.http.routers.logistique.entrypoints=secure"
+      - "traefik.http.routers.logistique.tls.certresolver=letsencrypt"
+      - "traefik.http.services.logistique.loadbalancer.server.port=80"
+networks:
+  proxy:
+    external: true
+    name: proxy
