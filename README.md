@@ -1,39 +1,38 @@
-# WooCommerce / Excel Automation (prototype de préproduction)
+# Imane Shop — Boutique en ligne (Medusa.js)
 
-Ce projet contient WordPress + WooCommerce (à installer depuis l'interface WordPress), MariaDB, FastAPI, PostgreSQL, Redis/arq, un worker, un watcher et Caddy.
+Boutique en ligne construite avec Medusa.js (backend, administration), PostgreSQL, Redis, Docker Compose et Traefik pour le TLS.
 
-## Démarrage sur Ubuntu avec Docker Compose
+## Composants
 
-1. Copier `.env.example` vers `.env`.
-2. Remplacer tous les secrets `REPLACE_ME` et les domaines ; `POSTGRES_PASSWORD` doit correspondre au mot de passe dans `DATABASE_URL` (encoder les caractères spéciaux dans l'URL).
-3. Faire pointer les DNS vers le VPS ; ouvrir uniquement 80/443 au public.
-4. `mkdir -p data/{inbox,export,archive,rejected} backups && sudo chown -R 1000:1000 data`
-5. `docker compose config` puis `docker compose up -d --build`
-6. Installer WooCommerce depuis l'administration WordPress, créer des clés REST et un webhook commandes vers `https://api.example.com/webhooks/woocommerce` avec le secret choisi.
-7. Consulter `docker compose logs -f api worker watcher`.
-8. Pour déclencher un export : `curl -X POST -H 'X-API-Key: VOTRE_CLE' https://api.example.com/sync/excel-export`.
-9. Pour télécharger : `curl -H 'X-API-Key: VOTRE_CLE' -o commandes.xlsx https://api.example.com/export/commandes.xlsx`.
-10. Déposer les fichiers modifiés dans `data/inbox` ou les envoyer avec `curl -X POST -H 'X-API-Key: VOTRE_CLE' -F 'file=@commandes.xlsx' https://api.example.com/import/excel`.
+| Service | Rôle | Port local | URL publique (après DNS) |
+|---|---|---|---|
+| `medusa-backend` | API Medusa et administration | 18000 | `https://api.senegalnature.com`, `https://admin.senegalnature.com/app` |
+| `medusa-postgres` | Base de données | interne | — |
+| `medusa-redis` | Cache et files | interne | — |
+| `shop-storefront` | Boutique Next.js | 18010 | `https://shop.senegalnature.com` |
 
-## Avertissements importants
+Réseaux Docker : `e-commerce-_back` (services internes), `proxy` (Traefik).
 
-**NE PAS exposer à des commandes réelles ou à des ventes actives sans audit et tests.** Ce livrable est une base technique non validée en environnement réel.
+## Déploiement
 
-- Les mises à jour de stock sont **absolues** et peuvent écraser des ventes concurrentes. Désactiver `push_stock` tant qu'un mécanisme de contrôle de version / ajustements n'est pas implémenté.
-- Les imports Excel n'ont pas encore de contrôle de version et peuvent réintroduire d'anciennes saisies.
-- La clé `_tracking_number` doit être adaptée au plugin de suivi colis utilisé.
-- Redis AOF ne garantit pas une livraison exactement une fois ; envisager un outbox PostgreSQL.
-- `create_all` n'est pas une migration Alembic. Ajouter Alembic avant changement de schéma.
-- L'API et les sauvegardes doivent être protégées ; secrets hors dépôt ; contrôler les permissions et les extensions WordPress.
-- Épingler les images Docker par digest et les dépendances Python par versions testées avant mise en production.
-- Le watcher dépend des notifications du système de fichiers ; le cron est un secours, pas une garantie de délai maximal.
-- Prévoir des sauvegardes vérifiées et des tests de restauration, de charge, de webhooks et de reprise après panne.
-- Ne pas activer plusieurs workers/exporteurs sans coordination renforcée.
+1. Créer les enregistrements DNS A (DNS only) vers `191.45.1.107` : `shop`, `admin`, `api`, `logistique`, `supervision` pour `senegalnature.com`.
+2. Démarrer le backend : `cd medusa-store && docker compose up -d`.
+3. Démarrer la boutique : `docker compose -f shop.compose.yaml up -d --force-recreate`.
+4. Vérifier : `curl -sk https://api.senegalnature.com/health` (200 attendu).
 
-## Vérification de syntaxe
+## Vérifications locales (sans DNS)
 
-`python -m compileall api/app`
+```
+curl -sk --resolve shop.senegalnature.com:443:127.0.0.1 https://shop.senegalnature.com/fr
+curl -sk --resolve admin.senegalnature.com:443:127.0.0.1 https://admin.senegalnature.com/app
+```
 
-## Répertoires
+## Fichiers à ne pas publier
 
-`data/export` : vue Excel ; `data/inbox` : imports ; `data/archive` : fichiers traités ; `data/rejected` : fichiers invalides.
+Les secrets (`.env`, `admin-credentials.txt`), `node_modules`, `.medusa` et le dossier `storefront/` avec `.env.local` sont exclus par `.gitignore`.
+
+## État
+
+- Backend Medusa, admin et API : fonctionnels.
+- Boutique : en ligne avec le titre « Imane Shop ».
+- Pas encore fait : authentification client (Better Auth), harmonisation des pages produits et du pied de page, interfaces logistique et supervision.
