@@ -9,12 +9,16 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
-      - "traefik.http.middlewares.logistique-auth.basicauth.users=admin:$$apr1$$g2V9CG3G$$dBMtxL7HuPFi8s3UnhGS.1"
       - "traefik.http.routers.logistique.rule=Host(`logistique.senegalnature.com`)"
       - "traefik.http.routers.logistique.entrypoints=secure"
       - "traefik.http.routers.logistique.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.logistique.middlewares=logistique-auth"
       - "traefik.http.services.logistique.loadbalancer.server.port=80"
+      - "traefik.http.middlewares.logistique-api-strip.stripprefix.prefixes=/api"
+      - "traefik.http.routers.logistique-api.rule=Host(`logistique.senegalnature.com`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.logistique-api.entrypoints=secure"
+      - "traefik.http.routers.logistique-api.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.logistique-api.service=commandes"
+      - "traefik.http.routers.logistique-api.middlewares=logistique-api-strip"
 networks:
   proxy:
     external: true
