@@ -6,9 +6,9 @@ set -euo pipefail
 # GitHub Deployment Script (SSH)
 # ==========================================
 
-REPO_DIR="/home/project/e-commerce-automation"
+REPO_DIR="/opt/e-commerce-"
 
-REPO_SSH="git@github.com:khalidPro2025/e-commerce-automation.git"
+REPO_SSH="git@github.com:khalidPro2025/e-commerce-.git"
 
 BRANCH="main"
 
@@ -46,7 +46,7 @@ fi
 # 3. Configurer la branche principale
 git branch -M "$BRANCH"
 
-# 4. Configurer le dépôt distant
+# 4. Configurer le dépôt distant (HTTPS ou SSH du même dépôt accepté, passage en SSH)
 CURRENT_URL="$(git remote get-url origin 2>/dev/null || true)"
 
 if [ -z "$CURRENT_URL" ]; then
@@ -54,9 +54,17 @@ if [ -z "$CURRENT_URL" ]; then
     git remote add origin "$REPO_SSH"
 
 elif [ "$CURRENT_URL" != "$REPO_SSH" ]; then
-    warn "Remote différente détectée : $CURRENT_URL"
-    err "Vérifie le dépôt avant de modifier origin."
-    exit 1
+    case "$CURRENT_URL" in
+        https://github.com/khalidPro2025/e-commerce-|https://github.com/khalidPro2025/e-commerce-.git)
+            info "Origine HTTPS détectée, passage en SSH..."
+            git remote set-url origin "$REPO_SSH"
+            ;;
+        *)
+            warn "Remote différente détectée : $CURRENT_URL"
+            err "Vérifie le dépôt avant de modifier origin."
+            exit 1
+            ;;
+    esac
 fi
 
 # 5. Vérifier SSH
@@ -80,10 +88,12 @@ ok "Authentification SSH réussie."
 # 6. Vérifier les fichiers sensibles
 info "Vérification des secrets..."
 
-if ! git check-ignore -q .env; then
-    err "Le fichier .env n'est pas ignoré par Git."
-    exit 1
-fi
+for f in .env medusa-store/.env medusa-store/admin-credentials.txt; do
+    if [ -e "$f" ] && ! git check-ignore -q "$f"; then
+        err "Le fichier $f n'est pas ignoré par Git. Publication annulée."
+        exit 1
+    fi
+done
 
 # 7. Afficher les modifications
 info "État du projet..."
@@ -93,9 +103,9 @@ git status --short
 info "Préparation du commit..."
 git add .
 
-# 9. Vérifier les fichiers indexés
-if git diff --cached --name-only | grep -E '(^|/)\.env$'; then
-    err "Un fichier .env est indexé. Publication annulée."
+# 9. Vérifier les fichiers indexés (secrets, dépendances, dossiers lourds)
+if git diff --cached --name-only | grep -E '(^|/)(\.env|[^/]*credentials[^/]*|[^/]*\.(pem|key))$|(^|/)node_modules/|(^|/)\.medusa/'; then
+    err "Fichier sensible ou dépendance indexé. Publication annulée (git reset pour annuler l'index)."
     exit 1
 fi
 
@@ -103,22 +113,20 @@ fi
 if git diff --cached --quiet; then
     warn "Aucune modification à enregistrer."
 else
-    MESSAGE="${1:-Initial commit - E-commerce Automation}"
+    MESSAGE="${1:-Update e-commerce project}"
 
     git commit -m "$MESSAGE"
 
     ok "Commit créé."
 fi
 
-# 11. Vérifier la branche distante
+# 11. Synchroniser avec la branche distante
 info "Vérification du dépôt distant..."
 
-git fetch origin "$BRANCH" 2>/dev/null || true
+git fetch origin "$BRANCH"
 
 if git rev-parse --verify "origin/$BRANCH" >/dev/null 2>&1; then
-
     info "Synchronisation avec GitHub..."
-
     git pull --rebase origin "$BRANCH"
 fi
 
@@ -134,4 +142,4 @@ echo "========================================"
 ok "Projet publié sur GitHub."
 
 echo "Repository :"
-echo "https://github.com/khalidPro2025/e-commerce
+echo "https://github.com/khalidPro2025/e-commerce-"

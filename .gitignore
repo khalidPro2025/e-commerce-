@@ -5,3 +5,12 @@ __pycache__/
 data/**/*.xlsx
 backups/*
 !backups/.gitkeep
+
+# Medusa (projet local)
+medusa-store/admin-credentials.txt
+medusa-store/**/.env
+medusa-store/**/node_modules/
+medusa-store/**/.medusa/
+medusa-store/**/dist/
+*.pem
+*.key
