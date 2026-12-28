@@ -15,3 +15,4 @@ medusa-store/**/dist/
 *.pem
 *.key
 medusa-store/storefront/
+logistique/acces-admin.txt
