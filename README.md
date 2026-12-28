@@ -1,38 +1,48 @@
-# Imane Shop — Boutique en ligne (Medusa.js)
+# Imane Shop : boutique, administration et logistique (Medusa.js + services Docker)
 
-Boutique en ligne construite avec Medusa.js (backend, administration), PostgreSQL, Redis, Docker Compose et Traefik pour le TLS.
+Projet e-commerce sur VPS Ubuntu 24.04 : boutique Next.js, backend Medusa, API de commandes et de stocks (FastAPI, Redis, worker) et interface logistique.
 
 ## Composants
 
-| Service | Rôle | Port local | URL publique (après DNS) |
-|---|---|---|---|
-| `medusa-backend` | API Medusa et administration | 18000 | `https://api.senegalnature.com`, `https://admin.senegalnature.com/app` |
-| `medusa-postgres` | Base de données | interne | — |
-| `medusa-redis` | Cache et files | interne | — |
-| `shop-storefront` | Boutique Next.js | 18010 | `https://shop.senegalnature.com` |
+| Service | Rôle | Port local | URL publique (après DNS) | État |
+|---|---|---|---|---|
+| `shop-storefront` (`medusa-store/shop.compose.yaml`) | Boutique Next.js « Imane Shop » | 18010 | `https://shop.senegalnature.com/fr` | En ligne |
+| `medusa-backend` (`medusa-store/compose.yaml`) | API Medusa et administration | 18000 | `https://admin.senegalnature.com/app`, `https://api.senegalnature.com` | En ligne |
+| `logistique-web` (`logistique/compose.yaml`) | Interface logistique (commandes, stocks, Excel) | 80 (réseau `proxy`) | `https://logistique.senegalnature.com` | Page servie, protection admin à faire |
+| `e-commerce--api-1` (`api/`) | API commandes/stocks : export, import Excel, synchronisation | 8000 (réseau `back`) | non routée publiquement | En attente de route Traefik |
+| `e-commerce--worker-1` | Traitement des tâches (arq) | interne | — | En ligne |
+| `e-commerce--watcher-1` | Surveillance du dossier Excel | interne | — | Arrêté (à redémarrer) |
 
-Réseaux Docker : `ecommerce_back` (services internes), `proxy` (Traefik).
+Réseaux Docker : `ecommerce_back` (services internes), `proxy` (Traefik, externe).
 
 ## Déploiement
 
-1. Créer les enregistrements DNS A (DNS only) vers `191.45.1.107` : `shop`, `admin`, `api`, `logistique`, `supervision` pour `senegalnature.com`.
-2. Démarrer le backend : `cd medusa-store && docker compose up -d`.
-3. Démarrer la boutique : `docker compose -f shop.compose.yaml up -d --force-recreate`.
-4. Vérifier : `curl -sk https://api.senegalnature.com/health` (200 attendu).
+1. DNS `A` (DNS only) vers `191.45.1.107` pour `shop`, `admin`, `api`, `logistique` sur `senegalnature.com`.
+2. Backend : `cd medusa-store && docker compose up -d`.
+3. Boutique : `cd medusa-store && docker compose -f shop.compose.yaml up -d --force-recreate`.
+4. Logistique : `cd logistique && docker compose up -d`.
+5. API et worker : `docker compose up -d --build api worker watcher` (à la racine du projet).
 
-## Vérifications locales (sans DNS)
+## Vérifications (sans DNS)
 
 ```
 curl -sk --resolve shop.senegalnature.com:443:127.0.0.1 https://shop.senegalnature.com/fr
-curl -sk --resolve admin.senegalnature.com:443:127.0.0.1 https://admin.senegalnature.com/app
+curl -sk --resolve logistique.senegalnature.com:443:127.0.0.1 https://logistique.senegalnature.com/
+curl -sk -o /dev/null -w '%{http_code}
+' -H 'X-API-Key: VOTRE_CLE' http://127.0.0.1:8000/health
 ```
 
-## Fichiers à ne pas publier
+## Sécurité
 
-Les secrets (`.env`, `admin-credentials.txt`), `node_modules`, `.medusa` et le dossier `storefront/` avec `.env.local` sont exclus par `.gitignore`.
+- Les secrets (`.env`, `admin-credentials.txt`) et les dossiers `storefront/.env.local`, `node_modules`, `.medusa` sont exclus par `.gitignore`. Ne jamais les publier.
+- Les routes de l'API (`/sync`, `/export`, `/import`, `/admin/dlq`) exigent l'en-tête `X-API-Key`.
+- CORS : l'API n'accepte que l'origine `https://logistique.senegalnature.com`.
+- La clé API ayant été affichée lors d'une vérification, elle doit être régénérée.
 
-## État
+## À faire
 
-- Backend Medusa, admin et API : fonctionnels.
-- Boutique : en ligne avec le titre « Imane Shop ».
-- Pas encore fait : authentification client (Better Auth), harmonisation des pages produits et du pied de page, interfaces logistique et supervision.
+- Router `api.senegalnature.com` vers l'API commandes dans Traefik (aujourd'hui Medusa y répond).
+- Redémarrer le watcher.
+- Protéger `logistique.senegalnature.com` par authentification administrateur.
+- Harmoniser le style des pages produits, du pied de page et du menu.
+- Authentification client (Better Auth) et interface logistique avancée.
