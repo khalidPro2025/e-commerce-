@@ -11,7 +11,7 @@ Boutique en ligne construite avec Medusa.js (backend, administration), PostgreSQ
 | `medusa-redis` | Cache et files | interne | — |
 | `shop-storefront` | Boutique Next.js | 18010 | `https://shop.senegalnature.com` |
 
-Réseaux Docker : `e-commerce-_back` (services internes), `proxy` (Traefik).
+Réseaux Docker : `ecommerce_back` (services internes), `proxy` (Traefik).
 
 ## Déploiement
 
