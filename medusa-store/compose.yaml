@@ -18,6 +18,7 @@ services:
     restart: unless-stopped
   medusa-backend:
     image: node:22
+    container_name: medusa-backend
     working_dir: /work/store/apps/backend
     command: ["sh", "-c", "npx medusa develop"]
     env_file: ./store/apps/backend/.env
@@ -26,14 +27,29 @@ services:
       NODE_ENV: development
     volumes: ["./:/work"]
     ports: ["127.0.0.1:18000:18000"]
-    networks: [default, ecommerce_back]
+    networks: [default, ecommerce_back, proxy]
     depends_on:
       medusa-postgres:
         condition: service_healthy
     restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.medusa-api.rule=Host(`api.senegalnature.com`)"
+      - "traefik.http.routers.medusa-api.entrypoints=secure"
+      - "traefik.http.routers.medusa-api.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.medusa-api.service=medusa-api"
+      - "traefik.http.routers.medusa-admin.rule=Host(`admin.senegalnature.com`)"
+      - "traefik.http.routers.medusa-admin.entrypoints=secure"
+      - "traefik.http.routers.medusa-admin.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.medusa-admin.service=medusa-api"
+      - "traefik.http.services.medusa-api.loadbalancer.server.port=18000"
 networks:
   ecommerce_back:
     name: e-commerce-_back
+    external: true
+  proxy:
+    name: proxy
     external: true
 volumes:
   medusa_pg: {}

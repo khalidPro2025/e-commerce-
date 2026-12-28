@@ -1,0 +1,26 @@
+name: shop
+services:
+  storefront:
+    image: node:22
+    container_name: shop-storefront
+    working_dir: /work
+    command: ["sh", "-c", "corepack enable && yarn install && yarn build && yarn start -p 18010"]
+    env_file: ./storefront/.env.local
+    environment:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+    volumes: ["./storefront:/work"]
+    ports: ["127.0.0.1:18010:18010"]
+    networks: [proxy]
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.shop.rule=Host(`shop.senegalnature.com`)"
+      - "traefik.http.routers.shop.entrypoints=secure"
+      - "traefik.http.routers.shop.tls.certresolver=letsencrypt"
+      - "traefik.http.services.shop.loadbalancer.server.port=18010"
+networks:
+  proxy:
+    name: proxy
+    external: true

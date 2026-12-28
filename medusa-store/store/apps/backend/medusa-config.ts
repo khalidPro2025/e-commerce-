@@ -13,5 +13,15 @@ module.exports = defineConfig({
  jwtSecret: process.env.JWT_SECRET,
  cookieSecret: process.env.COOKIE_SECRET,
  }
- }
+ },
+ admin: {
+ // Vite dev server refuses unknown Host headers (403 "Blocked request")
+ vite: (config: any) => ({
+ ...config,
+ server: {
+ ...(config.server ?? {}),
+ allowedHosts: ['admin.senegalnature.com', 'api.senegalnature.com', 'shop.senegalnature.com', 'localhost', '127.0.0.1'],
+ },
+ }),
+ },
 })

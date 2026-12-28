@@ -14,3 +14,4 @@ medusa-store/**/.medusa/
 medusa-store/**/dist/
 *.pem
 *.key
+medusa-store/storefront/
