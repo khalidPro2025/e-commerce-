@@ -1,0 +1,16 @@
+name: Verification
+on: [push, pull_request]
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m compileall -q app
+      - run: WC_URL=https://example.com WC_CONSUMER_KEY=test WC_CONSUMER_SECRET=test WC_WEBHOOK_SECRET=test API_KEY=test DATABASE_URL=postgresql+asyncpg://test:test@localhost/test python -m unittest discover -s tests -v

@@ -1,0 +1,98 @@
+x-api: &api
+  build: ./api
+  env_file: .env
+  restart: unless-stopped
+  networks: [back]
+services:
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data", "caddy_config:/config"]
+    depends_on: [wordpress, api]
+    restart: unless-stopped
+    networks: [front, back]
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: ${WP_DB_NAME}
+      MARIADB_USER: ${WP_DB_USER}
+      MARIADB_PASSWORD: ${WP_DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes: ["db_data:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      retries: 10
+    restart: unless-stopped
+    networks: [back]
+  wordpress:
+    image: wordpress:6-php8.3-apache
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: ${WP_DB_NAME}
+      WORDPRESS_DB_USER: ${WP_DB_USER}
+      WORDPRESS_DB_PASSWORD: ${WP_DB_PASSWORD}
+      WORDPRESS_CONFIG_EXTRA: "define('DISALLOW_FILE_EDIT', true);"
+    volumes: ["wp_data:/var/www/html"]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+    networks: [back]
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["pg_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      retries: 10
+    restart: unless-stopped
+    networks: [back]
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes: ["redis_data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 10
+    restart: unless-stopped
+    networks: [back]
+  init:
+    <<: *api
+    command: ["python", "-m", "app.init_db"]
+    restart: "no"
+    depends_on:
+      postgres: {condition: service_healthy}
+  api:
+    <<: *api
+    volumes: ["./data:/data"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+  worker:
+    <<: *api
+    command: ["arq", "app.worker.WorkerSettings"]
+    volumes: ["./data:/data"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+  watcher:
+    <<: *api
+    command: ["python", "-m", "app.watcher"]
+    volumes: ["./data/inbox:/data/inbox:ro"]
+    depends_on:
+      redis: {condition: service_healthy}
+volumes:
+  db_data: {}
+  wp_data: {}
+  pg_data: {}
+  redis_data: {}
+  caddy_data: {}
+  caddy_config: {}
+networks:
+  front: {}
+  back: {}
