@@ -37,7 +37,7 @@ const SideMenu = ({ regions, locales, currentLocale }: SideMenuProps) => {
               <div className="relative flex h-full">
                 <Popover.Button
                   data-testid="nav-menu-button"
-                  className="relative flex h-10 items-center rounded-full border border-emerald-900 px-4 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-50 focus:outline-none"
+                  className="relative flex h-10 items-center rounded-full border border-emerald-900 px-3 sm:px-4 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-50 focus:outline-none"
                 >
                   Menu
                 </Popover.Button>
