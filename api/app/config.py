@@ -7,6 +7,8 @@ class Settings(BaseSettings):
     wc_webhook_secret: str = ""
     medusa_url: str = ""
     medusa_secret_api_key: str = ""
+    medusa_push_tracking: bool = False
+    medusa_notify_customer: bool = False
     api_key: str
     database_url: str
     redis_url: str = "redis://redis:6379/0"

@@ -40,6 +40,10 @@ class MedusaId(Base):
     __tablename__ = "medusa_ids"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     medusa_id: Mapped[str] = mapped_column(String(64), unique=True)
+class MedusaOrder(Base):
+    __tablename__ = "medusa_orders"
+    display_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    medusa_id: Mapped[str] = mapped_column(String(64))
 class SyncState(Base):
     __tablename__ = "sync_state"
     key: Mapped[str] = mapped_column(String(50), primary_key=True)
