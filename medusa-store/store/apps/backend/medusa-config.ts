@@ -24,4 +24,21 @@ module.exports = defineConfig({
  },
  }),
  },
+ modules: [
+ {
+ resolve: "@medusajs/medusa/payment",
+ options: {
+ providers: [
+ {
+ resolve: "./src/modules/wave-manual",
+ id: "wave-manual",
+ options: {
+ walletNumber: "221782942962",
+ merchantName: "Imane Shop",
+ },
+ },
+ ],
+ },
+ },
+ ],
 })
