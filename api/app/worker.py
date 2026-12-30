@@ -8,7 +8,7 @@ from arq import Retry, cron
 from arq.connections import RedisSettings
 from sqlalchemy import select
 from sqlalchemy.exc import InterfaceError, OperationalError
-from . import excel_service as xl, repository as repo, woo_client as woo
+from . import excel_service as xl, medusa_client as medusa, repository as repo, woo_client as woo
 from .config import settings
 from .db import Order, Product, Session, engine
 log = logging.getLogger("worker")
@@ -67,14 +67,21 @@ async def push_orders(ctx):
 @retry_on_error
 @single("orders-reconcile",1800)
 async def reconcile_orders(ctx):
-    if not settings.wc_enabled: return {"disabled": True, "reason": "WooCommerce non configuré"}
-    since=await repo.get_state("orders_last_sync")
+    if settings.medusa_enabled: key="medusa_orders_last_sync"
+    elif settings.wc_enabled: key="orders_last_sync"
+    else: return {"disabled": True, "reason": "Aucune boutique configurée"}
+    since=await repo.get_state(key)
     started=datetime.now(timezone.utc)
     n=0
-    async with woo.client() as c:
-        async for o in woo.iter_paginated(c,"/orders",orderby="modified",order="asc",dates_are_gmt="true",modified_after=since):
-            await repo.upsert_order(o); n+=1
-    await repo.set_state("orders_last_sync",(started-timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S"))
+    if settings.medusa_enabled:
+        async with medusa.client() as c:
+            async for o in medusa.iter_orders(c,since+"Z" if since else None):
+                await repo.upsert_order(o); n+=1
+    else:
+        async with woo.client() as c:
+            async for o in woo.iter_paginated(c,"/orders",orderby="modified",order="asc",dates_are_gmt="true",modified_after=since):
+                await repo.upsert_order(o); n+=1
+    await repo.set_state(key,(started-timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S"))
     if n: await enqueue(ctx,"export_excel",5)
     return {"orders":n}
 @retry_on_error
