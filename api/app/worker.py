@@ -49,6 +49,7 @@ async def process_order(ctx, order):
 @retry_on_error
 @single("orders-push")
 async def push_orders(ctx):
+    if not settings.wc_enabled: return {"disabled": True, "reason": "WooCommerce non configuré"}
     ok=ko=0
     async with Session() as s, woo.client() as c:
         rows=(await s.scalars(select(Order).where(Order.sync_status=="pending").order_by(Order.id))).all()
@@ -66,6 +67,7 @@ async def push_orders(ctx):
 @retry_on_error
 @single("orders-reconcile",1800)
 async def reconcile_orders(ctx):
+    if not settings.wc_enabled: return {"disabled": True, "reason": "WooCommerce non configuré"}
     since=await repo.get_state("orders_last_sync")
     started=datetime.now(timezone.utc)
     n=0
@@ -78,6 +80,7 @@ async def reconcile_orders(ctx):
 @retry_on_error
 @single("stock-pull",1800)
 async def pull_products(ctx):
+    if not settings.wc_enabled: return {"disabled": True, "reason": "WooCommerce non configuré"}
     n=0
     async with woo.client() as c:
         async for p in woo.iter_paginated(c,"/products"):
