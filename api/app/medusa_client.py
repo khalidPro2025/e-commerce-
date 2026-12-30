@@ -1,6 +1,8 @@
 import httpx
 from .config import settings
 FIELDS = "id,display_id,status,created_at,updated_at,email,currency_code,total,*items,*shipping_address"
+VARIANT_FIELDS = ("id,title,sku,manage_inventory,product.id,product.title,inventory_items.required_quantity,"
+    "inventory_items.inventory.location_levels.stocked_quantity,inventory_items.inventory.location_levels.reserved_quantity")
 def client():
     return httpx.AsyncClient(base_url=settings.medusa_url.rstrip("/"), auth=(settings.medusa_secret_api_key, ""), timeout=30)
 def to_order(o):
@@ -24,4 +26,18 @@ async def iter_orders(c, since=None):
         r.raise_for_status(); orders = r.json()["orders"]
         for o in orders: yield to_order(o)
         if len(orders) < 100: return
+        offset += 100
+def available_stock(variant):
+    """Stock vendable (en rayon moins réservé), tous emplacements. None si le stock n'est pas suivi."""
+    if not variant.get("manage_inventory") or not variant.get("inventory_items"): return None
+    return min(int(sum((l.get("stocked_quantity") or 0) - (l.get("reserved_quantity") or 0)
+                       for l in (i.get("inventory") or {}).get("location_levels") or []) // (i.get("required_quantity") or 1))
+               for i in variant["inventory_items"])
+async def iter_variants(c):
+    offset = 0
+    while True:
+        r = await c.get("/admin/product-variants", params={"fields": VARIANT_FIELDS, "limit": 100, "offset": offset})
+        r.raise_for_status(); variants = r.json()["variants"]
+        for v in variants: yield v
+        if len(variants) < 100: return
         offset += 100

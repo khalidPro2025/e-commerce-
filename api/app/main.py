@@ -40,7 +40,7 @@ TASKS={"orders-push":"push_orders","orders-reconcile":"reconcile_orders","stock-
 @app.post("/sync/{task}",status_code=202,dependencies=[Depends(require_api_key)])
 async def trigger(task:str,request:Request):
     if task not in TASKS: raise HTTPException(404,"Unknown task")
-    if not settings.wc_enabled and (task in ("orders-push","stock-pull","stock-push") or task=="orders-reconcile" and not settings.medusa_enabled): raise HTTPException(503,"WooCommerce non configuré")
+    if not settings.wc_enabled and (task in ("orders-push","stock-push") or task in ("orders-reconcile","stock-pull") and not settings.medusa_enabled): raise HTTPException(503,"WooCommerce non configuré")
     job=await request.app.state.arq.enqueue_job(TASKS[task],_job_id=TASKS[task])
     return {"enqueued":bool(job),"task":TASKS[task]}
 @app.get("/export/commandes.xlsx",dependencies=[Depends(require_api_key)])

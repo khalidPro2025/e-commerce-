@@ -1,8 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
-from sqlalchemy import func, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
-from .db import Order, Product, Session, SyncState
+from .db import MedusaId, Order, Product, Session, SyncState
 VALID_STATUSES = ["pending", "processing", "on-hold", "completed", "cancelled", "refunded", "failed"]
 def _dt(s):
     if not s: return None
@@ -39,6 +39,11 @@ async def upsert_product(d, parent=None):
         set_={k: stmt.excluded[k] for k in vals if k != "id"} | {"updated_at": func.now()})
     async with Session() as s:
         await s.execute(stmt); await s.commit()
+async def local_id(medusa_id):
+    async with Session() as s:
+        await s.execute(insert(MedusaId).values(medusa_id=medusa_id).on_conflict_do_nothing(index_elements=[MedusaId.medusa_id]))
+        await s.commit()
+        return await s.scalar(select(MedusaId.id).where(MedusaId.medusa_id == medusa_id))
 async def settle_matching_stock():
     async with Session() as s:
         await s.execute(update(Product).where(Product.sync_status == "pending", Product.stock_quantity == Product.target_stock).values(sync_status="done"))

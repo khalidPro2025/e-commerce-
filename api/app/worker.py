@@ -87,8 +87,18 @@ async def reconcile_orders(ctx):
 @retry_on_error
 @single("stock-pull",1800)
 async def pull_products(ctx):
-    if not settings.wc_enabled: return {"disabled": True, "reason": "WooCommerce non configuré"}
     n=0
+    if settings.medusa_enabled:
+        async with medusa.client() as c:
+            async for v in medusa.iter_variants(c):
+                product=v.get("product") or {}
+                parent={"id":await repo.local_id(product["id"]),"name":product.get("title")} if product else None
+                await repo.upsert_product({"id":await repo.local_id(v["id"]),"sku":v.get("sku"),
+                    "name":" - ".join(x for x in (product.get("title"),v.get("title")) if x),
+                    "stock_quantity":medusa.available_stock(v)},parent=parent); n+=1
+        await repo.settle_matching_stock(); await enqueue(ctx,"export_excel",5)
+        return {"products":n}
+    if not settings.wc_enabled: return {"disabled": True, "reason": "Aucune boutique configurée"}
     async with woo.client() as c:
         async for p in woo.iter_paginated(c,"/products"):
             if p["type"]=="variable":

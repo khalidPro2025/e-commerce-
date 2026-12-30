@@ -35,6 +35,11 @@ class Product(Base):
     sync_status: Mapped[str | None] = mapped_column(String(10), index=True)
     sync_error: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+class MedusaId(Base):
+    """Donne à chaque identifiant texte de Medusa un numéro utilisable dans products et Excel."""
+    __tablename__ = "medusa_ids"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    medusa_id: Mapped[str] = mapped_column(String(64), unique=True)
 class SyncState(Base):
     __tablename__ = "sync_state"
     key: Mapped[str] = mapped_column(String(50), primary_key=True)
