@@ -8,7 +8,7 @@ from arq import Retry, cron
 from arq.connections import RedisSettings
 from sqlalchemy import select
 from sqlalchemy.exc import InterfaceError, OperationalError
-from . import excel_service as xl, repository as repo, woo_client as woo
+from . import excel_service as xl, repository as repo, medusa_client as medusa
 from .config import settings
 from .db import Order, Product, Session, engine
 log = logging.getLogger("worker")
@@ -50,66 +50,50 @@ async def process_order(ctx, order):
 @single("orders-push")
 async def push_orders(ctx):
     ok=ko=0
-    async with Session() as s, woo.client() as c:
+    async with Session() as s, medusa.client() as c:
         rows=(await s.scalars(select(Order).where(Order.sync_status=="pending").order_by(Order.id))).all()
         for o in rows:
             try:
-                await woo.update_order(c,o.id,o.target_status,o.tracking_number)
+                await medusa.apply_order_change(c,o.id,o.target_status,o.tracking_number)
                 o.sync_status,o.sync_error="done",None; ok+=1
-            except httpx.HTTPStatusError as e:
+            except Exception as e:
                 if transient(e):
                     await s.commit(); raise
-                o.sync_status="error"; o.sync_error=f"{e.response.status_code}: {e.response.text[:200]}"; ko+=1
-            await s.commit()
+                detail = e.response.text if isinstance(e, httpx.HTTPStatusError) else ""
+                o.sync_status="error"; o.sync_error=f"{e}: {detail}"[:200]; ko+=1
+        await s.commit()
     if ok or ko: await enqueue(ctx,"export_excel",5)
     return {"ok":ok,"errors":ko}
 @retry_on_error
 @single("orders-reconcile",1800)
 async def reconcile_orders(ctx):
     since=await repo.get_state("orders_last_sync")
-    started=datetime.now(timezone.utc)
-    n=0
-    async with woo.client() as c:
-        async for o in woo.iter_paginated(c,"/orders",orderby="modified",order="asc",dates_are_gmt="true",modified_after=since):
+    started=datetime.now(timezone.utc); n=0
+    params={"updated_at[gte]":since} if since else {}
+    async with medusa.client() as c:
+        async for o in medusa.iter_paginated(c,"/admin/orders","orders",fields="+items,+billing_address,+shipping_address",**params):
             await repo.upsert_order(o); n+=1
-    await repo.set_state("orders_last_sync",(started-timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S"))
-    if n: await enqueue(ctx,"export_excel",5)
+    await repo.set_state("orders_last_sync",started.isoformat())
+    await enqueue(ctx,"export_excel",5)
     return {"orders":n}
 @retry_on_error
 @single("stock-pull",1800)
 async def pull_products(ctx):
     n=0
-    async with woo.client() as c:
-        async for p in woo.iter_paginated(c,"/products"):
-            if p["type"]=="variable":
-                async for v in woo.iter_paginated(c,f"/products/{p['id']}/variations"):
-                    await repo.upsert_product(v,parent=p); n+=1
-            else: await repo.upsert_product(p); n+=1
+    async with medusa.client() as c:
+        async for item in medusa.iter_paginated(c,"/admin/inventory-items","inventory_items",fields="id,sku"):
+            r=await c.get(f"/admin/inventory-items/{item['id']}/location-levels"); r.raise_for_status()
+            levels=r.json().get("inventory_levels",[])
+            await repo.upsert_product({"id":item["id"],"sku":item.get("sku"),"name":item.get("sku"),
+                                       "stock_quantity":sum(l.get("stocked_quantity") or 0 for l in levels)})
+            n+=1
     await repo.settle_matching_stock(); await enqueue(ctx,"export_excel",5)
     return {"products":n}
 @retry_on_error
 @single("stock-push")
 async def push_stock(ctx):
-    if True:  # safety guard: stock pushes require a separately validated design
-        return {"disabled": True, "reason": "Stock absolute writes require inventory freeze"}
-    ok=ko=0
-    async with Session() as s, woo.client() as c:
-        rows=(await s.scalars(select(Product).where(Product.sync_status=="pending"))).all()
-        groups=defaultdict(list)
-        for p in rows: groups[p.parent_id].append(p)
-        for parent,items in groups.items():
-            for chunk in batched(items,100):
-                result=await woo.batch_stock(c,parent,[(p.id,p.target_stock) for p in chunk])
-                by_id={u["id"]:u for u in result.get("update",[])}
-                for p in chunk:
-                    u=by_id.get(p.id,{})
-                    if not u or u.get("error"):
-                        p.sync_status="error"; p.sync_error=str(u.get("error") or "Missing response")[:500]; ko+=1
-                    else:
-                        p.sync_status,p.sync_error,p.stock_quantity="done",None,p.target_stock; ok+=1
-                await s.commit()
-    if ok or ko: await enqueue(ctx,"export_excel",5)
-    return {"ok":ok,"errors":ko}
+    # safety guard: stock writes to Medusa stay disabled until an inventory design is validated
+    return {"disabled": True, "reason": "Stock absolute writes require inventory freeze"}
 @retry_on_error
 @single("excel-export",1800)
 async def export_excel(ctx):

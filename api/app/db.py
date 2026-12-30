@@ -9,7 +9,7 @@ Session = async_sessionmaker(engine, expire_on_commit=False)
 class Base(DeclarativeBase): pass
 class Order(Base):
     __tablename__ = "orders"
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, autoincrement=False)
     date_created: Mapped[datetime | None] = mapped_column(DateTime)
     date_modified: Mapped[datetime | None] = mapped_column(DateTime, index=True)
     status: Mapped[str | None] = mapped_column(String(32))
@@ -26,8 +26,8 @@ class Order(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 class Product(Base):
     __tablename__ = "products"
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
-    parent_id: Mapped[int] = mapped_column(BigInteger, default=0)
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, autoincrement=False)
+    parent_id: Mapped[str] = mapped_column(String(64), default="")
     sku: Mapped[str | None] = mapped_column(String(100), index=True)
     name: Mapped[str | None] = mapped_column(String(300))
     stock_quantity: Mapped[int | None] = mapped_column(Integer)

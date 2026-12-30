@@ -1,10 +1,9 @@
 from pathlib import Path
 from pydantic_settings import BaseSettings
+
 class Settings(BaseSettings):
-    wc_url: str
-    wc_consumer_key: str
-    wc_consumer_secret: str
-    wc_webhook_secret: str
+    medusa_url: str = "http://medusa-backend:18000"
+    medusa_secret_api_key: str
     api_key: str
     database_url: str
     redis_url: str = "redis://redis:6379/0"
@@ -19,4 +18,5 @@ class Settings(BaseSettings):
     def rejected(self): return self.data_dir / "rejected"
     @property
     def export_path(self): return self.data_dir / "export" / "commandes.xlsx"
+
 settings = Settings()

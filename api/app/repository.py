@@ -11,13 +11,13 @@ def _clean(v):
     if v is None: return None
     return str(v).strip() or None
 def flatten_order(o):
-    b, sh = o.get("billing") or {}, o.get("shipping") or {}
-    return dict(id=o["id"], date_created=_dt(o.get("date_created_gmt")),
-        date_modified=_dt(o.get("date_modified_gmt")), status=o.get("status"),
-        customer=f"{b.get('first_name', '')} {b.get('last_name', '')}".strip(), email=b.get("email"),
-        total=Decimal(str(o.get("total") or "0")), currency=o.get("currency"),
-        items="; ".join(f"{i.get('quantity', 0)}x {i.get('name', '')} ({i.get('sku', '')})" for i in o.get("line_items", [])),
-        shipping_address=f"{sh.get('address_1', '')}, {sh.get('postcode', '')} {sh.get('city', '')}, {sh.get('country', '')}")
+    b, sh = o.get("billing_address") or {}, o.get("shipping_address") or {}
+    return dict(id=o["id"], date_created=_dt(o.get("created_at")),
+                date_modified=_dt(o.get("updated_at")), status=o.get("status"),
+                customer=f"{b.get('first_name') or ''} {b.get('last_name') or ''}".strip(), email=o.get("email"),
+                total=Decimal(str(o.get("total") or "0")), currency=o.get("currency_code"),
+                items="; ".join(f"{i.get('quantity', 0)}x {i.get('title', '')} ({i.get('variant_sku') or ''})" for i in o.get("items", [])),
+                shipping_address=f"{sh.get('address_1') or ''}, {sh.get('postal_code') or ''} {sh.get('city') or ''}, {sh.get('country_code') or ''}")
 async def upsert_order(o):
     data = flatten_order(o)
     stmt = insert(Order).values(**data)
@@ -32,7 +32,7 @@ async def upsert_product(d, parent=None):
     name = d.get("name")
     if not name and parent:
         name = f"{parent['name']} - " + ", ".join(a.get("option", "") for a in d.get("attributes", []))
-    vals = dict(id=d["id"], parent_id=parent["id"] if parent else 0, sku=d.get("sku") or None,
+    vals = dict(id=d["id"], parent_id=parent["id"] if parent else "", sku=d.get("sku") or None,
                 name=name, stock_quantity=d.get("stock_quantity"))
     stmt = insert(Product).values(**vals)
     stmt = stmt.on_conflict_do_update(index_elements=[Product.id],
@@ -60,7 +60,7 @@ async def apply_manual_orders(rows):
             if oid in (None, "") or not (target or tracking): continue
             if target and target not in VALID_STATUSES:
                 rep["errors"].append(f"#{oid}: statut invalide"); continue
-            try: o = await s.get(Order, int(oid))
+            try: o = await s.get(Order, str(oid))
             except (TypeError, ValueError):
                 rep["errors"].append(f"#{oid}: identifiant invalide"); continue
             if not o:
@@ -83,7 +83,7 @@ async def apply_manual_stock(rows):
             try:
                 qty = int(raw)
                 if qty < 0 or str(raw).strip() != str(qty): raise ValueError
-                p = await s.get(Product, int(pid))
+                p = await s.get(Product, str(pid))
             except (TypeError, ValueError):
                 rep["errors"].append(f"produit {pid}: quantité ou identifiant invalide"); continue
             if not p:

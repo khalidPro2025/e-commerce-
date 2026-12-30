@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import text
 from .config import settings
 from .db import Session
-from .security import require_api_key, verify_wc_signature
+from .security import require_api_key
 log=logging.getLogger("api")
 @asynccontextmanager
 async def lifespan(app):
@@ -23,19 +23,6 @@ async def health(request:Request):
     await request.app.state.arq.ping()
     async with Session() as s: await s.execute(text("select 1"))
     return {"status":"ok"}
-@app.post("/webhooks/woocommerce")
-async def webhook(request:Request,x_wc_webhook_signature:str|None=Header(None),x_wc_webhook_topic:str|None=Header(None)):
-    body=await request.body()
-    if len(body)>2*1024*1024: raise HTTPException(413,"Webhook too large")
-    if not verify_wc_signature(body,x_wc_webhook_signature): raise HTTPException(401,"Invalid signature")
-    try: order=json.loads(body)
-    except (ValueError,UnicodeDecodeError): return {"received":"ping"}
-    if not isinstance(order,dict) or "id" not in order or "status" not in order: return {"received":"ignored"}
-    try:
-        await request.app.state.arq.enqueue_job("process_order",order,_job_id=f"order-{order['id']}-{order.get('date_modified_gmt')}")
-    except Exception:
-        log.exception("Redis unavailable"); raise HTTPException(503,"Queue unavailable")
-    return {"received":x_wc_webhook_topic}
 TASKS={"orders-push":"push_orders","orders-reconcile":"reconcile_orders","stock-pull":"pull_products","stock-push":"push_stock","excel-export":"export_excel","excel-import":"import_inbox"}
 @app.post("/sync/{task}",status_code=202,dependencies=[Depends(require_api_key)])
 async def trigger(task:str,request:Request):
