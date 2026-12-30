@@ -14,5 +14,8 @@ medusa-store/**/.medusa/
 medusa-store/**/dist/
 *.pem
 *.key
-medusa-store/storefront/
 logistique/acces-admin.txt
+medusa-store/storefront/.env*
+medusa-store/storefront/node_modules/
+medusa-store/storefront/.next/
+medusa-store/storefront/.yarn/cache/
