@@ -80,7 +80,7 @@ const CartDropdown = ({
       onMouseLeave={close}
     >
       <Popover className="relative h-full">
-        <PopoverButton className="h-full">
+        <PopoverButton as="div" role="button" tabIndex={0} className="h-full">
           <LocalizedClientLink
             className="inline-flex items-center rounded-full bg-emerald-950 px-3 py-2 sm:px-4 text-sm font-semibold text-white transition hover:bg-emerald-800"
             href="/cart"
