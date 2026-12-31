@@ -71,7 +71,7 @@ async def reconcile_orders(ctx):
     started=datetime.now(timezone.utc); n=0
     params={"updated_at[gte]":since} if since else {}
     async with medusa.client() as c:
-        async for o in medusa.iter_paginated(c,"/admin/orders","orders",fields="+items,+billing_address,+shipping_address",**params):
+        async for o in medusa.iter_paginated(c,"/admin/orders","orders",fields="+summary,+items,+currency_code,+email,+customer.first_name,+customer.last_name,+customer.phone,+billing_address.first_name,+billing_address.last_name,+billing_address.phone,+shipping_address.phone,+shipping_address.address_1,+shipping_address.city,+shipping_address.postal_code,+shipping_address.country_code",**params):
             await repo.upsert_order(o); n+=1
     await repo.set_state("orders_last_sync",started.isoformat())
     await enqueue(ctx,"export_excel",5)

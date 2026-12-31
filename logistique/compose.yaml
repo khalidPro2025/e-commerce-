@@ -5,6 +5,8 @@ services:
     restart: unless-stopped
     volumes:
       - ./site:/usr/share/nginx/html:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/htpasswd:/etc/nginx/.htpasswd:ro
     networks: [proxy]
     labels:
       - "traefik.enable=true"
@@ -13,12 +15,6 @@ services:
       - "traefik.http.routers.logistique.entrypoints=secure"
       - "traefik.http.routers.logistique.tls.certresolver=letsencrypt"
       - "traefik.http.services.logistique.loadbalancer.server.port=80"
-      - "traefik.http.middlewares.logistique-api-strip.stripprefix.prefixes=/api"
-      - "traefik.http.routers.logistique-api.rule=Host(`logistique.senegalnature.com`) && PathPrefix(`/api`)"
-      - "traefik.http.routers.logistique-api.entrypoints=secure"
-      - "traefik.http.routers.logistique-api.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.logistique-api.service=commandes"
-      - "traefik.http.routers.logistique-api.middlewares=logistique-api-strip"
 networks:
   proxy:
     external: true

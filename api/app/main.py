@@ -58,7 +58,7 @@ async def admin_orders(q: str="", limit: int=100):
         if q:
             x=f"%{q.strip()}%"; st=st.where(or_(Order.id.ilike(x),Order.customer.ilike(x),Order.email.ilike(x),Order.phone.ilike(x)))
         rows=(await s.scalars(st.order_by(Order.date_created.desc()).limit(limit))).all()
-    return [dict(id=o.id,date=o.date_created,customer=o.customer,phone=o.phone,email=o.email,items=o.items,total=float(o.total or 0),currency=o.currency,payment_status=o.status,order_status=o.target_status or o.status,tracking=o.tracking_number) for o in rows]
+    return [dict(id=o.id,date=o.date_created,customer=o.customer,phone=o.phone,email=o.email,items=o.items,total=float(o.total or 0),paid=float(o.paid_amount or 0),currency=o.currency,payment_status=o.status,order_status=o.target_status or o.status,tracking=o.tracking_number) for o in rows]
 @app.get("/admin/stocks", dependencies=[Depends(require_api_key)])
 async def admin_stocks(q: str="", limit: int=500):
     limit=max(1,min(limit,1000))
@@ -76,4 +76,29 @@ async def admin_stats():
         cancelled=(await s.scalar(select(func.count()).select_from(Order).where(Order.status.in_(["cancelled","refunded","failed"])))) or 0
         revenue=(await s.scalar(select(func.coalesce(func.sum(Order.total),0)).select_from(Order).where(Order.status.in_(["completed","processing"])))) or 0
         low=(await s.scalar(select(func.count()).select_from(Product).where(Product.stock_quantity.is_not(None),Product.stock_quantity<=3))) or 0
-    return dict(orders=total,confirmed=confirmed,cancelled=cancelled,revenue=float(revenue),low_stock=low)
+        received=(await s.scalar(select(func.coalesce(func.sum(Order.paid_amount),0)).select_from(Order))) or 0
+        return dict(orders=total,confirmed=confirmed,cancelled=cancelled,revenue=float(revenue),low_stock=low,paid=float(received))
+
+@app.post("/admin/orders/{order_id}/confirm", status_code=202, dependencies=[Depends(require_api_key)])
+async def confirm_order(order_id: str):
+    from sqlalchemy import update
+    async with Session() as s:
+        res = await s.execute(update(Order).where(Order.id == order_id).values(target_status="completed", sync_status="pending", sync_error=None))
+        await s.commit()
+        if res.rowcount == 0:
+            raise HTTPException(404, "Unknown order")
+    return {"order": order_id, "target_status": "completed", "sync": "pending"}
+
+@app.post("/admin/orders/{order_id}/tracking", status_code=202, dependencies=[Depends(require_api_key)])
+async def set_tracking(order_id: str, request: Request):
+    from sqlalchemy import update
+    body = await request.json()
+    tracking = str(body.get("tracking") or "").strip()[:100]
+    if not tracking:
+        raise HTTPException(400, "Missing tracking")
+    async with Session() as s:
+        res = await s.execute(update(Order).where(Order.id == order_id).values(tracking_number=tracking, sync_status="pending", sync_error=None))
+        await s.commit()
+        if res.rowcount == 0:
+            raise HTTPException(404, "Unknown order")
+    return {"order": order_id, "tracking": tracking, "sync": "pending"}

@@ -27,7 +27,7 @@ async def _add_tracking(c, order_id, tracking):
         order = r.json()["order"]
     candidates = [f for f in order.get("fulfillments", []) if open_f(f)]
     if not candidates: return
-    r = await c.post(f"/admin/fulfillments/{candidates[-1]['id']}/shipment", json={"labels": [{"tracking_number": tracking, "tracking_url": "", "label_url": ""}]}); r.raise_for_status()
+    r = await c.post(f"/admin/orders/{order_id}/fulfillments/{candidates[-1]['id']}/shipments", json={"labels": [{"tracking_number": tracking, "tracking_url": "", "label_url": ""}]}); r.raise_for_status()
 
 async def apply_order_change(c, order_id, status, tracking):
     if tracking: await _add_tracking(c, order_id, tracking)
