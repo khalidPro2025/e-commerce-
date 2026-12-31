@@ -50,3 +50,30 @@ async def upload(file:UploadFile,request:Request):
 async def dlq(request:Request,limit:int=50):
     limit=max(1,min(limit,100))
     return [json.loads(x) for x in await request.app.state.arq.lrange("dlq",0,limit-1)]
+@app.get("/admin/orders", dependencies=[Depends(require_api_key)])
+async def admin_orders(q: str="", limit: int=100):
+    limit=max(1,min(limit,500))
+    async with Session() as s:
+        st=select(Order)
+        if q:
+            x=f"%{q.strip()}%"; st=st.where(or_(Order.id.ilike(x),Order.customer.ilike(x),Order.email.ilike(x),Order.phone.ilike(x)))
+        rows=(await s.scalars(st.order_by(Order.date_created.desc()).limit(limit))).all()
+    return [dict(id=o.id,date=o.date_created,customer=o.customer,phone=o.phone,email=o.email,items=o.items,total=float(o.total or 0),currency=o.currency,payment_status=o.status,order_status=o.target_status or o.status,tracking=o.tracking_number) for o in rows]
+@app.get("/admin/stocks", dependencies=[Depends(require_api_key)])
+async def admin_stocks(q: str="", limit: int=500):
+    limit=max(1,min(limit,1000))
+    async with Session() as s:
+        st=select(Product)
+        if q:
+            x=f"%{q.strip()}%"; st=st.where(or_(Product.name.ilike(x),Product.sku.ilike(x)))
+        rows=(await s.scalars(st.order_by(Product.name).limit(limit))).all()
+    return [dict(id=p.id,sku=p.sku,name=p.name,stock=p.stock_quantity,target_stock=p.target_stock,sync_status=p.sync_status) for p in rows]
+@app.get("/admin/stats", dependencies=[Depends(require_api_key)])
+async def admin_stats():
+    async with Session() as s:
+        total=(await s.scalar(select(func.count()).select_from(Order))) or 0
+        confirmed=(await s.scalar(select(func.count()).select_from(Order).where(Order.status.in_(["completed","processing"])))) or 0
+        cancelled=(await s.scalar(select(func.count()).select_from(Order).where(Order.status.in_(["cancelled","refunded","failed"])))) or 0
+        revenue=(await s.scalar(select(func.coalesce(func.sum(Order.total),0)).select_from(Order).where(Order.status.in_(["completed","processing"])))) or 0
+        low=(await s.scalar(select(func.count()).select_from(Product).where(Product.stock_quantity.is_not(None),Product.stock_quantity<=3))) or 0
+    return dict(orders=total,confirmed=confirmed,cancelled=cancelled,revenue=float(revenue),low_stock=low)
