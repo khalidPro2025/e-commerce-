@@ -15,6 +15,7 @@ class Order(Base):
     status: Mapped[str | None] = mapped_column(String(32))
     customer: Mapped[str | None] = mapped_column(String(200))
     email: Mapped[str | None] = mapped_column(String(200))
+    phone: Mapped[str | None] = mapped_column(String(40))
     total: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
     currency: Mapped[str | None] = mapped_column(String(8))
     items: Mapped[str | None] = mapped_column(Text)

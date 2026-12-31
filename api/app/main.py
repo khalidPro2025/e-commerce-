@@ -5,14 +5,17 @@ from arq import create_pool
 from arq.connections import RedisSettings
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy import text
+from sqlalchemy import text, select, func, or_
 from .config import settings
-from .db import Session
+from .db import Session, Order, Product
 from .security import require_api_key
 log=logging.getLogger("api")
 @asynccontextmanager
 async def lifespan(app):
     app.state.arq=await create_pool(RedisSettings.from_dsn(settings.redis_url))
+    async with Session() as s:
+        await s.execute(text("ALTER TABLE orders ADD COLUMN IF NOT EXISTS phone VARCHAR(40)"))
+        await s.commit()
     yield
     await app.state.arq.aclose()
 app=FastAPI(title="Order Automation API",lifespan=lifespan)

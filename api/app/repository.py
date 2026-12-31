@@ -14,7 +14,7 @@ def flatten_order(o):
     b, sh = o.get("billing_address") or {}, o.get("shipping_address") or {}
     return dict(id=o["id"], date_created=_dt(o.get("created_at")),
                 date_modified=_dt(o.get("updated_at")), status=o.get("status"),
-                customer=f"{b.get('first_name') or ''} {b.get('last_name') or ''}".strip(), email=o.get("email"),
+                customer=f"{b.get('first_name') or ''} {b.get('last_name') or ''}".strip(), email=o.get("email"), phone=_clean(b.get("phone") or sh.get("phone") or (o.get("customer") or {}).get("phone")),
                 total=Decimal(str(o.get("total") or "0")), currency=o.get("currency_code"),
                 items="; ".join(f"{i.get('quantity', 0)}x {i.get('title', '')} ({i.get('variant_sku') or ''})" for i in o.get("items", [])),
                 shipping_address=f"{sh.get('address_1') or ''}, {sh.get('postal_code') or ''} {sh.get('city') or ''}, {sh.get('country_code') or ''}")
