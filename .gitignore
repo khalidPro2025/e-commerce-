@@ -16,3 +16,4 @@ medusa-store/**/dist/
 *.key
 medusa-store/storefront/
 logistique/acces-admin.txt
+logistique/nginx/default.conf

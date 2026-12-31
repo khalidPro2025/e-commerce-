@@ -9,8 +9,8 @@ Projet e-commerce sur VPS Ubuntu 24.04 : boutique Next.js « Imane Shop », back
 | Boutique | `https://shop.senegalnature.com/fr` | Publique |
 | Administration Medusa | `https://admin.senegalnature.com/app` | Compte administrateur Medusa |
 | API Medusa | `https://api.senegalnature.com` | Publique (API Medusa) |
-| Logistique | `https://logistique.senegalnature.com` | Publique ; l'API reste protégée par clé |
-| API commandes | `https://logistique.senegalnature.com/api` | En-tête `X-API-Key` |
+| Logistique | `https://logistique.senegalnature.com` | Identifiant et mot de passe (fichier `logistique/acces-admin.txt`, hors Git) |
+| API commandes | `https://logistique.senegalnature.com/api` | Mot de passe logistique ; nginx ajoute l'en-tête `X-API-Key` |
 
 L'API commandes est aussi routée sur `commandes.senegalnature.com` (en attente de DNS public et de certificat).
 
@@ -20,7 +20,7 @@ L'API commandes est aussi routée sur `commandes.senegalnature.com` (en attente 
 |---|---|---|---|
 | `shop-storefront` | `medusa-store/shop.compose.yaml` | 18010 | En ligne |
 | `medusa-backend` | `medusa-store/compose.yaml` | 18000 | En ligne |
-| `logistique-web` | `logistique/compose.yaml` | 80 | En ligne |
+| `logistique-web` | `logistique/compose.yaml` + `logistique/nginx/` | 80 | En ligne (authentification et proxy de l'API) |
 | `e-commerce--api-1` | `compose.yaml` + `compose.override.yaml` | 8000 | En ligne |
 | `e-commerce--worker-1` | `compose.yaml` | interne | En ligne |
 | `e-commerce--watcher-1` | `compose.yaml` | interne | À surveiller |
@@ -44,12 +44,15 @@ Toutes les routes sauf `/health` exigent l'en-tête `X-API-Key` :
 - `GET /export/commandes.xlsx`
 - `POST /import/excel`
 - `GET /admin/dlq`
+- `GET /admin/stats`, `GET /admin/orders`, `GET /admin/stocks`
+- `POST /admin/orders/{id}/confirm` : passe la commande en `completed` puis la synchronise vers Medusa
+- `POST /admin/orders/{id}/tracking` avec `{"tracking": "..."}` : crée l'expédition dans Medusa
 
 ## Vérifications
 
 ```
-curl -sk --resolve logistique.senegalnature.com:443:127.0.0.1 https://logistique.senegalnature.com/api/health
-curl -sk --resolve logistique.senegalnature.com:443:127.0.0.1 -H "X-API-Key: $API_KEY" https://logistique.senegalnature.com/api/admin/dlq
+curl -sk -u "logistique:MOT_DE_PASSE" https://logistique.senegalnature.com/api/health
+curl -sk -u "logistique:MOT_DE_PASSE" https://logistique.senegalnature.com/api/admin/dlq
 ```
 
 Sans DNS public, ajoutez dans le fichier hosts de votre poste la ligne `191.45.1.107 logistique.senegalnature.com commandes.senegalnature.com api.senegalnature.com shop.senegalnature.com admin.senegalnature.com`.
@@ -59,11 +62,13 @@ Sans DNS public, ajoutez dans le fichier hosts de votre poste la ligne `191.45.1
 - Secrets exclus de Git : `.env`, `storefront/.env.local`, `node_modules`, `.medusa`.
 - CORS : l'API accepte uniquement l'origine `https://logistique.senegalnature.com`.
 - Clé API : à régénérer, car elle a été affichée lors de diagnostics.
-- Le mot de passe de la logistique a été retiré : la page est publique, seule l'API est protégée.
+- Clé secrète Medusa recréée (titre `logistique-sync`) : l'ancienne n'existait plus et bloquait la synchronisation des commandes.
+- La logistique est protégée par authentification HTTP de base (`logistique/nginx/htpasswd`) ; nginx ajoute la clé API, que le navigateur ne voit jamais.
+- `logistique/nginx/default.conf` contient la clé API en clair : à sortir de Git (variable d'environnement ou fichier hors dépôt).
 
 ## À faire
 
-- Régénérer `API_KEY` puis redémarrer `api` et `worker`.
+- Régénérer `API_KEY`, mettre à jour `logistique/nginx/default.conf`, puis redémarrer `api`, `worker` et `logistique-web`.
 - Créer les DNS publics et obtenir un certificat pour `commandes.senegalnature.com`.
 - Construire la supervision et l'authentification client (Better Auth).
 - Harmoniser les pages produits et le menu de la boutique.
