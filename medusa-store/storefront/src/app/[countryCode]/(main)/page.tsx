@@ -6,9 +6,9 @@ import { listCollections } from "@lib/data/collections"
 import { getRegion } from "@lib/data/regions"
 
 export const metadata: Metadata = {
-  title: "Sénégal Nature | Boutique en ligne",
+  title: "Imane Shop | Boutique en ligne",
   description:
-    "Découvrez notre sélection de produits au Sénégal, avec livraison à Dakar, Pikine, Guédiawaye et Rufisque.",
+    "Découvrez notre sélection de vêtements et accessoires, livrés avec soin au Sénégal..",
 }
 
 export default async function Home(props: {

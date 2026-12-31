@@ -4,15 +4,15 @@ import { buttonVariants } from "@/components/ui/button"
 
 const Hero = () => {
   return (
-    <section className="relative w-full overflow-hidden border-b border-ui-border-base bg-gradient-to-br from-emerald-950 via-emerald-900 to-stone-900">
+    <section className="relative w-full overflow-hidden border-b border-ui-border-base bg-gradient-to-br from-neutral-950 via-stone-900 to-stone-800">
       <div className="mx-auto flex max-w-5xl flex-col items-center justify-center gap-y-5 px-4 py-20 sm:px-6 sm:py-32 text-center">
-        <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium uppercase tracking-[0.2em] text-emerald-100">
+        <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium uppercase tracking-[0.2em] text-stone-200">
           Boutique en ligne
         </span>
         <Heading level="h1" className="text-4xl leading-tight font-bold sm:text-5xl tracking-tight text-white">
           Imane Shop
         </Heading>
-        <Text className="max-w-xl text-lg text-emerald-50/90">
+        <Text className="max-w-xl text-lg text-stone-100/90">
           Une sélection de produits de qualité, livrés avec soin.
         </Text>
         <LocalizedClientLink href="/store" className={buttonVariants({ size: "lg" }) + " mt-2"}>

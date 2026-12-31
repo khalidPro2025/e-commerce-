@@ -1,6 +1,6 @@
-:root { --sn-green: #064e3b; --sn-lime: #84cc16; --sn-orange: #f97316; --sn-cream: #fffaf0; }
+:root { --sn-green: #1f1f1f; --sn-lime: #c8b28a; --sn-orange: #b89562; --sn-cream: #faf7f0; }
 html { scroll-behavior: smooth; }
-body { background: #f8faf7; color: #173d2e; }
+body { background: #faf7f0; color: #1f1f1f; }
 h1, h2, h3 { letter-spacing: -0.02em; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { min-height: 44px; }
